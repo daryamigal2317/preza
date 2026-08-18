@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Жизненный цикл объекта — «Объекты»</title>
+<style>
+  :root{
+    --paper:#f2f5fa;
+    --card:#ffffff;
+    --ink:#10203a;
+    --ink-2:#5b6b84;
+    --line:#dbe3ef;
+    --brand:#1652a8;
+    --brand-dark:#0e3877;
+    --rowH:40px;
+    --colW:96px;
+    --ease:cubic-bezier(.22,.68,.24,1);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;background:
+      radial-gradient(1200px 700px at 78% -10%, #e6eefc 0%, transparent 60%),
+      var(--paper);
+    color:var(--ink);
+    font-family:"Inter","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+    font-feature-settings:"tnum" 1;
+    overflow:hidden;
+    -webkit-font-smoothing:antialiased;
+  }
+  .deck{height:100%;display:flex;flex-direction:column;padding:26px 30px 18px}
+
+  /* ---------- шапка ---------- */
+  .head{flex:0 0 auto}
+  .eyebrow{
+    font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--brand);
+    font-weight:700;margin-bottom:6px
+  }
+  h1{
+    margin:0;font-size:clamp(19px,2.1vw,30px);line-height:1.12;font-weight:800;letter-spacing:-.01em;
+  }
+  .sub{margin-top:5px;font-size:13px;color:var(--ink-2)}
+  .head .rule{height:3px;width:64px;background:var(--brand);border-radius:3px;margin-top:12px}
+
+  /* ---------- сцена ---------- */
+  .stage{flex:1 1 auto;position:relative;display:flex;align-items:center;justify-content:center}
+  .fit{transform-origin:center center;will-change:transform}
+  .board{
+    display:flex;align-items:flex-start;gap:10px;
+    transition:transform 1s var(--ease), opacity .8s ease, filter .8s ease;
+    transform-origin:50% 40%;
+  }
+  .board.suck{transform:scale(.10) translateY(-4vh);opacity:0;filter:blur(3px);pointer-events:none}
+
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;
+    box-shadow:0 10px 30px -22px rgba(16,32,58,.45)}
+
+  /* левая часть: этапы */
+  .thead{display:flex;height:74px;align-items:stretch;background:var(--brand);color:#fff}
+  .thead > div{display:flex;align-items:center;padding:0 12px;font-size:11px;font-weight:700;
+    letter-spacing:.12em;text-transform:uppercase}
+  .thead .c-num{width:34px;justify-content:center;background:var(--brand-dark)}
+  .thead .c-name{width:196px}
+  .thead .c-desc{width:252px;background:#eaf1fc;color:var(--brand-dark);letter-spacing:.06em;text-transform:none;
+    font-size:11.5px}
+
+  .row{display:flex;align-items:stretch;height:var(--rowH);
+    opacity:0;max-height:0;transform:translateY(-6px);
+    transition:opacity .38s ease, max-height .42s var(--ease), transform .42s var(--ease);
+    border-top:1px solid var(--line)}
+  .row.on{opacity:1;max-height:var(--rowH);transform:none}
+  .row.cur{background:#f4f8ff}
+  .row .num{width:34px;display:flex;align-items:center;justify-content:center;
+    font-size:12px;font-weight:800;color:#fff;background:var(--brand);}
+  .row .nm{width:196px;display:flex;align-items:center;padding:0 12px;font-size:12px;font-weight:700;line-height:1.15}
+  .row .ds{width:252px;display:flex;align-items:center;padding:0 12px;font-size:11px;color:var(--ink-2);line-height:1.2;
+    border-left:1px solid var(--line)}
+
+  /* правая часть: сервисы */
+  .matrix{display:flex;align-items:flex-start;background:transparent;border:none;box-shadow:none;gap:6px}
+  .col{
+    width:0;opacity:0;overflow:hidden;flex:0 0 auto;
+    background:var(--card);border:1px solid var(--line);border-radius:12px;
+    transition:width .55s var(--ease), opacity .45s ease .1s;
+  }
+  .col.on{width:var(--colW);opacity:1}
+  .chead{height:74px;padding:8px 8px 6px;display:flex;flex-direction:column;align-items:center;
+    justify-content:flex-start;gap:5px;text-align:center;background:#fafbfe;border-bottom:1px solid var(--line)}
+  .badge{width:19px;height:19px;border-radius:50%;display:grid;place-items:center;color:#fff;
+    font-size:11px;font-weight:800;font-style:normal;background:var(--c)}
+  .cname{font-size:9.5px;font-weight:700;line-height:1.18;color:var(--ink)}
+  .cell{height:var(--rowH);display:grid;place-items:center;border-top:1px solid var(--line)}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--c);display:block;
+    transform:scale(0);opacity:0;transition:transform .34s var(--ease),opacity .34s ease}
+  .col.on .dot{transform:scale(1);opacity:1}
+
+  /* ---------- иерархия (финальная визуализация) ---------- */
+  .hier{
+    position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:8px;opacity:0;pointer-events:none;transition:opacity .6s ease .35s}
+  .hier.on{opacity:1}
+  .hcap{font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--brand);font-weight:700;margin-bottom:6px}
+  .lvl{
+    width:min(440px,52vw);border-radius:12px;color:#fff;background:var(--c);
+    padding:10px 16px;display:flex;flex-direction:column;align-items:center;text-align:center;
+    box-shadow:0 14px 26px -20px rgba(16,32,58,.8);
+    opacity:0;transform:translateY(14px) scale(.94);
+    transition:opacity .5s ease, transform .6s var(--ease)}
+  .hier.on .lvl{opacity:1;transform:none}
+  .lvl b{font-size:14px;font-weight:800;letter-spacing:-.01em}
+  .lvl span{font-size:11px;opacity:.9;margin-top:2px}
+  .arr{color:var(--ink-2);font-size:12px;line-height:1;opacity:0;transition:opacity .4s ease}
+  .hier.on .arr{opacity:1}
+  .hnote{margin-top:12px;font-size:12px;color:var(--ink-2);max-width:520px;text-align:center;
+    opacity:0;transition:opacity .5s ease}
+  .hier.on .hnote{opacity:1;transition-delay:1.1s}
+  .hier.on .lvl:nth-of-type(1){transition-delay:.35s}
+  .hier.on .lvl:nth-of-type(2){transition-delay:.47s}
+  .hier.on .lvl:nth-of-type(3){transition-delay:.59s}
+  .hier.on .lvl:nth-of-type(4){transition-delay:.71s}
+  .hier.on .lvl:nth-of-type(5){transition-delay:.83s}
+  .hier.on .lvl:nth-of-type(6){transition-delay:.95s}
+
+  /* ---------- финальная строка ---------- */
+  .flow{
+    flex:0 0 auto;margin-top:12px;display:flex;align-items:center;justify-content:center;gap:14px;
+    font-size:14px;font-weight:700;color:var(--brand-dark);
+    opacity:0;transform:translateY(8px);transition:opacity .5s ease,transform .5s var(--ease)}
+  .flow.on{opacity:1;transform:none}
+  .flow .pill{background:#fff;border:1px solid var(--line);border-radius:999px;padding:7px 14px}
+
+  /* ---------- футер ---------- */
+  .foot{flex:0 0 auto;display:flex;align-items:center;gap:14px;margin-top:14px;
+    font-size:11px;color:var(--ink-2)}
+  .bar{flex:1 1 auto;height:3px;background:#dde5f1;border-radius:3px;overflow:hidden}
+  .bar i{display:block;height:100%;background:var(--brand);width:0;transition:width .4s var(--ease)}
+  kbd{background:#fff;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;
+    padding:1px 5px;font:inherit;font-size:10px}
+  .cnt{font-variant-numeric:tabular-nums;font-weight:700;color:var(--ink)}
+
+  @media (prefers-reduced-motion:reduce){*{transition-duration:.01ms !important}}
+</style>
+</head>
+<body>
+<div class="deck">
+  <div class="head">
+    <div class="eyebrow">Единая цифровая среда управления строительством</div>
+    <h1>Жизненный цикл объекта: от решения о строительстве до постановки на баланс</h1>
+    <div class="sub" id="sub">13 этапов × 8 решений «Объектов»</div>
+    <div class="rule"></div>
+  </div>
+
+  <div class="stage">
+    <div class="fit" id="fit">
+      <div class="board" id="board">
+        <div class="panel" id="left">
+          <div class="thead">
+            <div class="c-num">№</div>
+            <div class="c-name">13 этапов</div>
+            <div class="c-desc">Что происходит на этапе</div>
+          </div>
+          <div id="rows"></div>
+        </div>
+        <div class="panel matrix" id="matrix"></div>
+      </div>
+    </div>
+
+    <div class="hier" id="hier">
+      <div class="hcap">Как устроена иерархия данных</div>
+      <div id="levels" style="display:flex;flex-direction:column;align-items:center;gap:6px"></div>
+      <div class="hnote">Информация собирается от конкретной работы до уровня Минтранса — и обратно, управление «сверху вниз».</div>
+    </div>
+  </div>
+
+  <div class="flow" id="flow">
+    <span class="pill">Данные</span>→
+    <span class="pill">Процессы</span>→
+    <span class="pill">Документы</span>→
+    <span class="pill">Результаты</span>→
+    <span class="pill">Отчёты</span>
+  </div>
+
+  <div class="foot">
+    <span><kbd>→</kbd> дальше · <kbd>←</kbd> назад · <kbd>F</kbd> во весь экран · <kbd>Home</kbd> сброс</span>
+    <span class="bar"><i id="barfill"></i></span>
+    <span class="cnt"><span id="stepNo">0</span> / <span id="stepAll">0</span></span>
+  </div>
+</div>
+
+<script>
+const STAGES = [
+  ["Планирование / включение в РОКС","Решение о строительстве, обоснование, основные параметры и стоимость"],
+  ["Задание на проектирование","Заказчик формулирует требования к будущему объекту"],
+  ["Инженерные изыскания","Изучение территории: геология, геодезия, грунты и др."],
+  ["Проектирование","Проектировщик создаёт проектные решения объекта"],
+  ["Смета / стоимость / ССР","Определяется стоимость проекта и структура стоимости"],
+  ["Экспертиза","Проверка проектной документации, изысканий и сметы, замечания"],
+  ["Закупка / выбор исполнителя","Формирование закупки, конкурс, заключение контракта"],
+  ["Подготовка строительства","Передача площадки, разрешения, графики, подготовительные работы"],
+  ["Строительство","Физическое создание объекта"],
+  ["Строительный контроль / надзор","Проверка соответствия работ проекту, нормам и срокам"],
+  ["Приёмка выполненных работ / расчёты","Акты, подтверждение объёмов, оплата выполненных работ"],
+  ["Ввод объекта в эксплуатацию","Подтверждение готовности объекта к использованию"],
+  ["Передача / постановка на баланс","Официальная передача объекта балансодержателю"]
+];
+
+const SERVICES = [
+  ["Хранилище данных","#2f86de"],
+  ["Обработка и агрегация данных","#9b6fd0"],
+  ["Конструктор форм","#27ae60"],
+  ["Бизнес-процессы (БП)","#e6862c"],
+  ["Документы","#e74c3c"],
+  ["Интеграции с внешними системами","#12a08a"],
+  ["Расчётный сервис","#f0c020"],
+  ["Отчётность и аналитика","#2c3e80"]
+];
+
+// Матрица «этап × сервис»: 1 — сервис задействован. Правьте под свою логику.
+const M = Array.from({length:13},()=>Array(8).fill(1));
+M[0][3]=0; M[2][6]=0; M[8][2]=0; M[11][3]=0;
+
+const LEVELS = [
+  ["Минтранс","программа, портфель","#1d3f8c"],
+  ["Группа объектов","программа","#8e6fd8"],
+  ["Объект","строительство","#12a08a"],
+  ["Этап","1 из 13","#e6862c"],
+  ["Работа / строка ССР","детализация","#f0c020"],
+  ["Исполнитель","сроки • стоимость • результат • документы","#2b7fe0"]
+];
+
+const rowsEl=document.getElementById('rows'),
+      matrixEl=document.getElementById('matrix'),
+      levelsEl=document.getElementById('levels'),
+      board=document.getElementById('board'),
+      fit=document.getElementById('fit'),
+      hier=document.getElementById('hier'),
+      flow=document.getElementById('flow'),
+      sub=document.getElementById('sub');
+
+STAGES.forEach(([nm,ds],i)=>{
+  const r=document.createElement('div'); r.className='row';
+  r.innerHTML=`<div class="num">${i+1}</div><div class="nm">${nm}</div><div class="ds">${ds}</div>`;
+  rowsEl.appendChild(r);
+});
+
+SERVICES.forEach(([nm,c],j)=>{
+  const col=document.createElement('div'); col.className='col'; col.style.setProperty('--c',c);
+  col.innerHTML=`<div class="chead"><i class="badge">${j+1}</i><div class="cname">${nm}</div></div>`+
+    STAGES.map((_,i)=>`<div class="cell">${M[i][j]?'<i class="dot"></i>':''}</div>`).join('');
+  matrixEl.appendChild(col);
+});
+
+LEVELS.forEach(([t,s,c],i)=>{
+  if(i) levelsEl.insertAdjacentHTML('beforeend','<div class="arr">▼</div>');
+  const d=document.createElement('div'); d.className='lvl'; d.style.setProperty('--c',c);
+  d.innerHTML=`<b>${t}</b><span>${s}</span>`;
+  levelsEl.appendChild(d);
+});
+
+const rows=[...rowsEl.children], cols=[...matrixEl.children];
+const LAST = 13 + 8 + 2;              // этапы + столбцы + иерархия + финальная строка
+document.getElementById('stepAll').textContent=LAST;
+let step=0;
+
+function fitScale(){
+  const stage=document.querySelector('.stage');
+  const w=board.scrollWidth||1, h=board.scrollHeight||1;
+  const k=Math.min(1, (stage.clientWidth-20)/w, (stage.clientHeight-10)/h);
+  fit.style.transform='scale('+k.toFixed(3)+')';
+}
+
+function render(){
+  rows.forEach((r,i)=>{
+    r.classList.toggle('on', step>=1 && i<Math.min(step,13));
+    r.classList.toggle('cur', step<=13 && i===step-1);
+  });
+  cols.forEach((c,j)=>c.classList.toggle('on', step>=14+j));
+  const collapsed = step>=22;
+  board.classList.toggle('suck', collapsed);
+  hier.classList.toggle('on', collapsed);
+  flow.classList.toggle('on', step>=23);
+
+  sub.textContent = step===0 ? '13 этапов × 8 решений «Объектов» — нажмите →'
+    : step<=13 ? 'Этап '+step+' из 13'
+    : step<=21 ? 'Решение '+(step-13)+' из 8: '+SERVICES[step-14][0]
+    : step===22 ? 'Один объект — одна структура данных на всех уровнях'
+    : 'Один контур. Одно окно. Для всех уровней управления.';
+
+  document.getElementById('stepNo').textContent=step;
+  document.getElementById('barfill').style.width=(step/LAST*100)+'%';
+  requestAnimationFrame(fitScale);
+}
+
+function go(d){ step=Math.max(0,Math.min(LAST,step+d)); render(); }
+addEventListener('keydown',e=>{
+  if(['ArrowRight','ArrowDown',' ','PageDown','Enter'].includes(e.key)){e.preventDefault();go(1);}
+  else if(['ArrowLeft','ArrowUp','PageUp','Backspace'].includes(e.key)){e.preventDefault();go(-1);}
+  else if(e.key==='Home'){step=0;render();}
+  else if(e.key==='End'){step=LAST;render();}
+  else if(e.key.toLowerCase()==='f'){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();}
+});
+addEventListener('click',e=>{ go(e.clientX < innerWidth*0.15 ? -1 : 1); });
+addEventListener('resize',fitScale);
+render();
+</script>
+</body>
+</html>
